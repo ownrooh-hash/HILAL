@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08251d">
+<title>هلال | HILAL</title>
+<style>
+:root{color-scheme:dark;--bg:#071b16;--panel:#102c23;--gold:#e5c477;--muted:#b8c8bd}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#163d2d,#071b16 58%);color:#f7f4e9;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+main{max-width:520px;margin:auto;padding:24px 18px 42px}.brand{text-align:center;padding:18px 0 24px}.moon{font-size:42px;color:var(--gold)}h1{margin:4px 0;color:var(--gold);font-size:32px}p{color:var(--muted);margin:5px 0}
+.panel{background:rgba(16,44,35,.92);border:1px solid #31513e;border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 12px 35px #0003}
+select,button{font:inherit;border-radius:12px;border:1px solid #54705a;padding:12px;background:#0a211a;color:#fff}
+select{width:100%;margin-top:8px}.next{text-align:center}.next strong{display:block;font-size:27px;color:var(--gold);margin:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.prayer{background:#0b241c;border-radius:14px;padding:13px}.prayer b{display:block;color:var(--gold);margin-bottom:6px}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+button{cursor:pointer;background:#b9944d;color:#102017;font-weight:700;border:0}.small{font-size:13px;color:var(--muted);line-height:1.7}
+</style>
+</head>
+<body><main>
+<header class="brand"><div class="moon">☾</div><h1>هلال | HILAL</h1><p id="subtitle">مواقيت الصلاة في العراق</p></header>
+<section class="panel">
+<div class="row"><label for="city" id="cityLabel">المدينة</label><select id="lang" aria-label="Language" style="width:auto"><option value="ar">العربية</option><option value="ku">کوردی</option></select></div>
+<select id="city"></select>
+<p class="small" id="date">جارٍ تحميل التاريخ...</p>
+</section>
+<section class="panel next"><p id="nextLabel">الصلاة القادمة</p><strong id="nextPrayer">—</strong><div id="countdown">--:--:--</div></section>
+<section class="panel"><div class="grid" id="times"></div></section>
+<section class="panel"><div class="row"><span id="notifyLabel">تنبيهات الصلاة</span><button id="notify">تفعيل التنبيهات</button></div><p class="small" id="notice">تحتاج التنبيهات إلى السماح بها من إعدادات الهاتف. قد تختلف المواقيت دقائق عن التقويم المحلي الرسمي.</p></section>
+</main>
+<script type="module">
+import { LocalNotifications } from '@capacitor/local-notifications';
+const cities=[
+['Baghdad','بغداد','بەغدا'],['Mosul','الموصل','مووسڵ'],['Duhok','دهوك','دهۆک'],['Erbil','أربيل','هەولێر'],['Sulaymaniyah','السليمانية','سلێمانی'],['Kirkuk','كركوك','کەرکووک'],['Basra','البصرة','بەسرە'],['Najaf','النجف','نەجەف'],['Karbala','كربلاء','کەربەلا'],['Ramadi','الرمادي','ڕەمادی'],['Tikrit','تكريت','تکریت'],['Diwaniyah','الديوانية','دیوانیە'],['Amarah','العمارة','عەمارە'],['Nasiriyah','الناصرية','ناسیریە'],['Kut','الكوت','کووت'],['Hillah','الحلة','حیللە'],['Samarra','سامراء','سامەڕا'],['Zakho','زاخو','زاخۆ']
+];
+const names={ar:{Fajr:'الفجر',Dhuhr:'الظهر',Asr:'العصر',Maghrib:'المغرب',Isha:'العشاء',next:'الصلاة القادمة',city:'المدينة',subtitle:'مواقيت الصلاة في العراق',notify:'تفعيل التنبيهات',enabled:'التنبيهات مفعّلة',loading:'جارٍ تحميل المواقيت...',error:'تعذر تحميل المواقيت. تحقق من الإنترنت.'},ku:{Fajr:'بەیانی',Dhuhr:'نیوەڕۆ',Asr:'عەسر',Maghrib:'مەغریب',Isha:'عیشا',next:'نوێژی داهاتوو',city:'شار',subtitle:'کاتی نوێژ لە عێراق',notify:'چالاککردنی ئاگادارکردنەوە',enabled:'ئاگادارکردنەوە چالاکە',loading:'کاتەکان دادەبەزێن...',error:'نەتوانرا کاتەکان بهێنرێن. ئینتەرنێت بپشکنە.'}};
+const city=document.querySelector('#city'), lang=document.querySelector('#lang');
+cities.forEach((c,i)=>{const o=document.createElement('option');o.value=i;o.textContent=c[1]+' — '+c[2];if(c[0]==='Duhok')o.selected=true;city.append(o)});
+let timings=null, timer=null;
+function tr(k){return names[lang.value][k]||k}
+function renderStatic(){document.documentElement.lang=lang.value==='ar'?'ar':'ku';document.documentElement.dir='rtl';document.querySelector('#subtitle').textContent=tr('subtitle');document.querySelector('#cityLabel').textContent=tr('city');document.querySelector('#nextLabel').textContent=tr('next');document.querySelector('#notify').textContent=tr('notify');if(timings)renderTimes()}
+function renderTimes(){const keys=['Fajr','Dhuhr','Asr','Maghrib','Isha'];document.querySelector('#times').innerHTML=keys.map(k=>`<div class="prayer"><b>${tr(k)}</b><span>${timings[k]||'—'}</span></div>`).join('')}
+async function load(){const c=cities[+city.value];document.querySelector('#date').textContent=tr('loading');try{const u=`https://api.aladhan.com/v1/timingsByCity?city=${encodeURIComponent(c[0])}&country=Iraq&method=3`;const r=await fetch(u);if(!r.ok)throw Error();const j=await r.json();timings=j.data.timings;document.querySelector('#date').textContent=j.data.date.readable+' · '+j.data.date.hijri.date;renderTimes();tick();if(timer)clearInterval(timer);timer=setInterval(tick,1000)}catch(e){document.querySelector('#date').textContent=tr('error')}}
+function tick(){if(!timings)return;const keys=['Fajr','Dhuhr','Asr','Maghrib','Isha'];const now=new Date();let next=null,at=null;for(const k of keys){const [h,m]=timings[k].split(' ')[0].split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);if(d>now){next=k;at=d;break}}if(!next){next='Fajr';at=new Date();at.setDate(at.getDate()+1);const [h,m]=timings.Fajr.split(' ')[0].split(':').map(Number);at.setHours(h,m,0,0)}const s=Math.max(0,Math.floor((at-now)/1000));document.querySelector('#nextPrayer').textContent=tr(next);document.querySelector('#countdown').textContent=[Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(v=>String(v).padStart(2,'0')).join(':')}
+city.addEventListener('change',load);lang.addEventListener('change',()=>{renderStatic();load()});document.querySelector('#notify').addEventListener('click',async()=>{try{const p=await LocalNotifications.requestPermissions();if(p.display!=='granted'){alert('يرجى السماح بالتنبيهات من إعدادات الهاتف');return}alert('تم السماح بالتنبيهات. جدولة الأذان التلقائي تحتاج إعداداً إضافياً.')}catch(e){alert('افتح التطبيق المثبت للسماح بالتنبيهات.')}});renderStatic();load();
+</script></body></html>
